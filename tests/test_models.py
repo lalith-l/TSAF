@@ -25,19 +25,20 @@ def test_forecast_confidence_intervals(demand_forecast):
 def test_generation_demand_physical_relationship(demand_forecast, generation_forecast):
     """Verify Required Generation >= Demand at all points due to transmission/auxiliary losses."""
     common_idx = demand_forecast.index.intersection(generation_forecast.index)
-    gen = generation_forecast.loc[common_idx, "forecast"]
+    gen = generation_forecast.loc[common_idx, "required_gen_central"]
     dem = demand_forecast.loc[common_idx, "forecast"]
     assert (gen >= dem).all(), "Gross generation cannot be less than met demand in a physical power grid!"
 
 def test_validated_horizon_cutoff(demand_forecast):
-    """Ensure validated horizon flag is exactly True for first 24 months and False thereafter."""
-    assert "is_validated_horizon" in demand_forecast.columns
-    val_counts = demand_forecast["is_validated_horizon"].sum()
-    assert val_counts == config.VALIDATED_HORIZON_MONTHS, f"Expected {config.VALIDATED_HORIZON_MONTHS} validated months, got {val_counts}"
+    """Ensure validated horizon tier is exactly present for first 6 months as dictated by DM significance."""
+    assert "horizon_tier" in demand_forecast.columns
+    val_counts = demand_forecast["horizon_tier"].str.contains("Validated").sum()
+    assert val_counts == 6, f"Expected 6 validated months based on Diebold-Mariano tests, got {val_counts}"
 
 def test_scenarios_exist_and_ordered(demand_forecast):
     """Verify structural scenarios exist and are logically ordered beyond 24 months."""
-    extrap = demand_forecast[~demand_forecast["is_validated_horizon"]]
-    if len(extrap) > 0 and "scenario_b_cea" in extrap.columns and "scenario_c_low" in extrap.columns:
+    extrap = demand_forecast[demand_forecast["horizon_tier"] == "Scenario (>24m)"]
+    assert len(extrap) > 0, "Scenario tier (>24m) must exist"
+    if "scenario_b_cea" in extrap.columns and "scenario_d_low" in extrap.columns:
         # CEA 6.41% target scenario should exceed the low-efficiency scenario
-        assert (extrap["scenario_b_cea"] >= extrap["scenario_c_low"]).all()
+        assert (extrap["scenario_b_cea"] >= extrap["scenario_d_low"]).all(), "CEA target should exceed low-efficiency lower bound"
