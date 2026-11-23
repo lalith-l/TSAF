@@ -1,0 +1,11 @@
+pandas
+numpy
+scipy
+matplotlib
+statsmodels
+scikit-learn
+openpyxl
+streamlit
+plotly
+holidays
+pytest
