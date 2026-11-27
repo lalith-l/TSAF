@@ -11,7 +11,7 @@ import subprocess
 from pathlib import Path
 import config
 
-STAGES = ["consolidate", "features", "validate", "forecast", "adequacy", "test", "dashboard"]
+STAGES = ["consolidate", "features", "validate", "forecast", "adequacy", "response", "test", "dashboard"]
 
 def run_step(script_name, description):
     print("\n" + "=" * 70)
@@ -47,6 +47,9 @@ def main():
 
     if stage in ("adequacy", "all"):
         run_step("adequacy_analysis.py", "Supply Adequacy & Capacity Margin Analysis")
+
+    if stage in ("response", "all"):
+        run_step("demand_supply_response.py", "Demand vs Supply Response & Lead/Lag Dynamics")
 
     if stage in ("test", "all"):
         print("\n" + "=" * 70)

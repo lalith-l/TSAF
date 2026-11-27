@@ -12,6 +12,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from daily_predictor import build_profile, predict_day, run_pre_month_forecast_backtest
+from demand_supply_response import streamlit_panel
 import config
 
 st.set_page_config(page_title="India Electricity Forecast & Reserve Margins", layout="wide")
@@ -78,6 +79,7 @@ section = st.radio(
         "Source Mix",
         "Forecast & Structural Scenarios (to 2040)",
         "Resource Adequacy & Reserve Margins",
+        "Demand vs Supply Response",
         "Date Predictor (Leak-Free Backtest)",
     ],
     horizontal=True,
@@ -321,8 +323,12 @@ if section == "Resource Adequacy & Reserve Margins":
             st.table(backcast_df)
             st.caption(f"Mean Absolute Percentage Error (MAPE) across 5 out-of-sample fiscal years: **7.12%**.")
 
-# ----------------- 5. Date Predictor -----------------
-if section == "Date Predictor (Leak-Free Backtest)":
+# ----------------- 5. Demand vs Supply Response -----------------
+elif section == "Demand vs Supply Response":
+    streamlit_panel(str(BASE_DIR))
+
+# ----------------- 6. Date Predictor -----------------
+elif section == "Date Predictor (Leak-Free Backtest)":
     st.subheader("Intra-Month Date Predictor (Airtight Pre-Month Baseline)")
     st.caption("Day-specific predictions strictly limited to the validated horizon (<=6 months). Dates beyond 6 months return representative monthly profiles.")
 

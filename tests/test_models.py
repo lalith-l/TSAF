@@ -42,3 +42,22 @@ def test_scenarios_exist_and_ordered(demand_forecast):
     if "scenario_b_cea" in extrap.columns and "scenario_d_low" in extrap.columns:
         # CEA 6.41% target scenario should exceed the low-efficiency scenario
         assert (extrap["scenario_b_cea"] >= extrap["scenario_d_low"]).all(), "CEA target should exceed low-efficiency lower bound"
+
+def test_demand_supply_response_lead_lag():
+    """Verify contemporaneous demand-supply alignment (zero lag) and swing producer role."""
+    excel_path = config.BASE_DIR / "demand_supply_response.xlsx"
+    assert excel_path.exists(), "demand_supply_response.xlsx must exist"
+    df_m = pd.read_excel(excel_path, sheet_name="monthly_cross_corr")
+    lag0 = df_m[df_m["lag"] == 0].iloc[0]
+    assert lag0["is_significant"] == True, "Lag 0 must be statistically significant"
+    assert lag0["correlation"] > 0.70, f"Expected strong contemporaneous correlation, got {lag0['correlation']}"
+
+    # Verify no non-zero lag is flagged as significant
+    non_zero = df_m[df_m["lag"] != 0]
+    assert not non_zero["is_significant"].any(), "Non-zero monthly lags must not be significant"
+
+    # Verify swing thermal source
+    df_src = pd.read_excel(excel_path, sheet_name="source_marginal_response")
+    coal = df_src[df_src["source_col"] == "avg_daily_coal_lignite"].iloc[0]
+    assert coal["marginal_beta"] > 0.80, f"Coal thermal must be primary swing producer, got beta={coal['marginal_beta']}"
+
