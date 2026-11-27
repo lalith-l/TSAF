@@ -146,7 +146,7 @@ def analyze_required_generation_sensitivity(demand_df):
     gen_df["horizon_tier"] = demand_df["horizon_tier"]
 
     # Central required generation (using median 0.976)
-    gen_df["required_gen_central"] = demand_df["forecast"] / 0.976
+    gen_df["required_gen_central"] = demand_df["forecast"] / config.GROSS_GENERATION_RATIO
     # Sensitivity scenarios
     gen_df["required_gen_high_loss_096"] = demand_df["forecast"] / 0.960
     gen_df["required_gen_low_loss_098"] = demand_df["forecast"] / 0.980

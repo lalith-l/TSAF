@@ -383,31 +383,59 @@ elif section == "Resource Adequacy & Reserve Margins":
         st.caption("Data sourced from Official CEA Installed Capacity Reports (March 31 of each year). Derating factors: Thermal 80%, Hydro 60%, Nuclear 80%, RES 15% (evening firm credit).")
 
         if reserve_df is not None:
+            # Filter out FY2012-13 (no source data - starts from April 2013)
+            reserve_df_clean = reserve_df[reserve_df['fiscal_year'] != 'FY2012-13'] if 'FY2012-13' in reserve_df['fiscal_year'].values else reserve_df
+            
             fig_res = go.Figure()
             # White / light slate installed bars
             fig_res.add_trace(go.Bar(
-                x=reserve_df["fiscal_year"], y=reserve_df["installed_capacity_gw"],
+                x=reserve_df_clean["fiscal_year"], 
+                y=reserve_df_clean["installed_capacity_gw"],
                 name="Nominal Installed Capacity (GW)",
                 marker=dict(color="#f1f5f9", line=dict(color="#64748b", width=1.5))
             ))
             # Blue dependable bars
             fig_res.add_trace(go.Bar(
-                x=reserve_df["fiscal_year"], y=reserve_df["dependable_capacity_gw"],
+                x=reserve_df_clean["fiscal_year"], 
+                y=reserve_df_clean["dependable_capacity_gw"],
                 name="Dependable Firm Capacity (GW)",
                 marker=dict(color="#1f77b4")
             ))
             # Red peak line with markers
             fig_res.add_trace(go.Scatter(
-                x=reserve_df["fiscal_year"], y=reserve_df["coincident_peak_gw"],
-                mode="lines+markers", name="Actual Coincident Peak Demand (GW)",
+                x=reserve_df_clean["fiscal_year"], 
+                y=reserve_df_clean["coincident_peak_gw"],
+                mode="lines+markers", 
+                name="Actual Coincident Peak Demand (GW)",
                 line=dict(color="#d62728", width=3.5),
                 marker=dict(size=8, color="#d62728")
             ))
-            fig_res.update_layout(height=500, barmode="group", xaxis_title="Fiscal Year", yaxis_title="Gigawatts (GW)")
+            
+            # Add 15% adequacy threshold as a calculated line
+            # Margin = (Dependable - Peak) / Peak, so for 15% margin: Dependable = Peak * 1.15
+            threshold_line = reserve_df_clean["coincident_peak_gw"] * 1.15
+            fig_res.add_trace(go.Scatter(
+                x=reserve_df_clean["fiscal_year"],
+                y=threshold_line,
+                mode='lines',
+                name='15% Reserve Margin Threshold',
+                line=dict(color='#f39c12', width=2.5, dash='dash'),
+                hovertemplate='%{x}<br>15% Threshold: %{y:.1f} GW<extra></extra>'
+            ))
+            
+            fig_res.update_layout(
+                height=500, 
+                barmode="group", 
+                xaxis_title="Fiscal Year", 
+                yaxis_title="Gigawatts (GW)",
+                title="Dependable Reserve Margin Trend (Drop FY2012-13: No Source)",
+                legend=dict(orientation='h', yanchor='bottom', y=1.02, xanchor='left'),
+                hovermode='x unified'
+            )
             st.plotly_chart(fig_res, use_container_width=True)
 
             st.write("#### Reserve Margin Progression Table")
-            st.dataframe(reserve_df[[
+            st.dataframe(reserve_df_clean[[
                 "fiscal_year", "installed_capacity_gw", "dependable_capacity_gw",
                 "coincident_peak_gw", "nominal_margin_pct", "dependable_reserve_margin_pct"
             ]].rename(columns={
@@ -431,45 +459,193 @@ elif section == "Resource Adequacy & Reserve Margins":
         st.caption("Evaluated as the true Fiscal Year Maximum (April to March peak), not calendar December estimates.")
 
         if cea_comp_df is not None:
+            # Line chart: Model vs CEA with actual
+            fig_peak = go.Figure()
+            
+            # Model forecast
+            fig_peak.add_trace(go.Scatter(
+                x=cea_comp_df['Fiscal Year'], 
+                y=cea_comp_df['Model Fiscal-Year Peak (GW)'],
+                mode='lines+markers', 
+                name='Model Forecast',
+                line=dict(color='#1f77b4', width=3),
+                marker=dict(size=8)
+            ))
+            
+            # CEA projection
+            fig_peak.add_trace(go.Scatter(
+                x=cea_comp_df['Fiscal Year'], 
+                y=cea_comp_df['CEA 20th EPS Benchmark (GW)'],
+                mode='lines+markers', 
+                name='CEA 20th EPS',
+                line=dict(color='#2ca02c', width=2.5, dash='dot'),
+                marker=dict(size=8)
+            ))
+            
+            # Add FY2026-27 actual as special point
+            fy2627_row = cea_comp_df[cea_comp_df['Fiscal Year'] == '2026-27']
+            if not fy2627_row.empty:
+                fig_peak.add_trace(go.Scatter(
+                    x=['2026-27'],
+                    y=[270.82],
+                    mode='markers',
+                    name='Actual FY2026-27',
+                    marker=dict(color='#d62728', size=12, symbol='star'),
+                    text=['270.82 GW<br>(May 21, 2026)'],
+                    hovertemplate='%{text}<extra></extra>'
+                ))
+            
+            fig_peak.update_layout(
+                height=480,
+                title='Fiscal Year Peak Demand: Model Forecast vs CEA 20th EPS',
+                xaxis_title='Fiscal Year',
+                yaxis_title='Peak Demand (GW)',
+                legend=dict(orientation='h', yanchor='bottom', y=1.02, xanchor='left'),
+                hovermode='x unified'
+            )
+            st.plotly_chart(fig_peak, use_container_width=True)
+            
+            st.write("#### Detailed Comparison Table")
             st.table(cea_comp_df)
+            
             st.markdown(
                 """
-                **Finding:** The empirical trend model forecasts **260.7 GW for FY 2026-27**, sitting 5.9% below CEA's 277.2 GW.
-                The gap widens to 17.7% by 2037 (383 GW vs 465 GW), mirroring historical cycles where CEA Electric Power Surveys over-projected empirical trend demand by 10–25%.
+                **Finding:** The actual observed peak for FY 2026-27 was **270.82 GW on May 21, 2026**. 
+                - Sits 2.3% below CEA's 277.2 GW projection
+                - Model forecast of 260.7 GW is 3.7% below actual (conservative)
+                - Gap widens to 17.7% by 2037, consistent with CEA's historical over-projection patterns
                 """
             )
 
     with t3:
-        st.write("#### Out-of-Sample Historical Backcast Test (5-Year Validation)")
+        st.write("#### Out-of-Sample Historical Backcast Test (FY20–FY24)")
         st.caption("Models trained strictly on data prior to March 2019 (pre-COVID) and projected across 5 unobserved fiscal years.")
 
         if backcast_df is not None:
+            # Grouped bar chart: Actual vs Backcast with error %
+            fig_backtest = go.Figure()
+            
+            fig_backtest.add_trace(go.Bar(
+                x=backcast_df['Fiscal Year'],
+                y=backcast_df['Actual Coincident Peak (GW)'],
+                name='Actual Peak',
+                marker_color='#d62728',
+                text=backcast_df['Actual Coincident Peak (GW)'].round(1),
+                textposition='outside'
+            ))
+            
+            fig_backtest.add_trace(go.Bar(
+                x=backcast_df['Fiscal Year'],
+                y=backcast_df['Backcast Peak Forecast (GW)'],
+                name='Backcast',
+                marker_color='#1f77b4',
+                text=backcast_df['Backcast Peak Forecast (GW)'].round(1),
+                textposition='outside'
+            ))
+            
+            # Add error % annotations
+            for idx, row in backcast_df.iterrows():
+                max_val = max(row['Actual Coincident Peak (GW)'], row['Backcast Peak Forecast (GW)'])
+                fig_backtest.add_annotation(
+                    x=row['Fiscal Year'],
+                    y=max_val + 10,
+                    text=f"Error: {row['Error (%)']:.1f}%",
+                    showarrow=False,
+                    font=dict(size=11, color='#c0392b', family='monospace'),
+                    bgcolor='rgba(255,255,255,0.8)',
+                    bordercolor='#c0392b',
+                    borderwidth=1
+                )
+            
+            fig_backtest.update_layout(
+                height=500,
+                title='Out-of-Sample Backcast: Actual vs Predicted Peak (FY2020-FY2024)',
+                xaxis_title='Fiscal Year',
+                yaxis_title='Peak Demand (GW)',
+                barmode='group',
+                legend=dict(orientation='h', yanchor='bottom', y=1.02, xanchor='left'),
+                hovermode='x unified'
+            )
+            st.plotly_chart(fig_backtest, use_container_width=True)
+            
+            st.write("#### Backtest Results Table")
             st.table(backcast_df)
-            st.caption(f"Mean Absolute Percentage Error (MAPE) across 5 out-of-sample fiscal years: **7.12%**.")
+            
+            mape = backcast_df['Error (%)'].abs().mean()
+            st.caption(f"Mean Absolute Percentage Error (MAPE): **{mape:.2f}%**")
+            st.caption("**Note:** All errors are negative, indicating systematic under-prediction that grows with forecast horizon (bias).")
 
     with t4:
         st.write("#### Capacity Derating Factor Sensitivity Matrix (2024 Dependable Margin)")
-        st.caption("Evaluating how dependable reserve margin varies across thermal availability (75%–85%) and renewable evening capacity credit (0%–20%).")
+        st.caption("Evaluating how dependable reserve margin varies across thermal availability (70%–90%) and RES evening capacity credit (0%–40%).")
 
-        thermal_deratings = [0.75, 0.80, 0.85]
-        wind_deratings = [0.10, 0.15, 0.20]
-        solar_credit = 0.00  # 0% evening peak
+        # Expanded derating ranges as requested
+        thermal_deratings = [0.70, 0.75, 0.80, 0.85, 0.90]
+        res_credits = [0.00, 0.10, 0.20, 0.30, 0.40]
 
-        # FY24 baseline capacity (GW): Thermal=243.2, Hydro=46.9 (derated 60%), Nuclear=7.5 (derated 80%), Wind=45.9, Solar=81.8
+        # FY24 baseline capacity (GW): Thermal=243.2, Hydro=46.9 (derated 60%), Nuclear=7.5 (derated 80%), Wind+Solar=127.7
+        margin_matrix = []
+        for res_credit in res_credits:
+            row = []
+            for t_rate in thermal_deratings:
+                dep_cap = (243.2 * t_rate) + (46.9 * 0.60) + (7.5 * 0.80) + ((45.9 + 81.8) * res_credit)
+                margin = (dep_cap - 250.2) / 250.2 * 100.0
+                row.append(margin)
+            margin_matrix.append(row)
+        
+        # Heatmap with 15% threshold marked in color scale
+        fig_heat = go.Figure(data=go.Heatmap(
+            z=margin_matrix,
+            x=[f"{int(t*100)}%" for t in thermal_deratings],
+            y=[f"{int(r*100)}%" for r in res_credits],
+            colorscale=[
+                [0.0, '#c0392b'],      # Critical (red)
+                [0.4, '#e74c3c'],      # Still critical
+                [0.5, '#f39c12'],      # Tight/threshold at 15%
+                [0.6, '#27ae60'],      # Adequate (green)
+                [1.0, '#27ae60']       # Adequate
+            ],
+            zmid=12.5,  # Center color scale around 15% adequacy threshold
+            colorbar=dict(title="Reserve<br>Margin %"),
+            text=[[f"{val:.1f}%" for val in row] for row in margin_matrix],
+            texttemplate='%{text}',
+            textfont={"size": 11, "family": "monospace"},
+            hovertemplate='Thermal: %{x}<br>RES Credit: %{y}<br>Margin: %{z:.2f}%<extra></extra>'
+        ))
+        
+        fig_heat.update_layout(
+            height=500,
+            title='Reserve Margin Sensitivity Heatmap (70-90% Thermal, 0-40% RES Credit)',
+            xaxis_title='Thermal Availability (%)',
+            yaxis_title='RES Evening Capacity Credit (%)',
+            annotations=[
+                dict(
+                    x=0.5, y=-0.12,
+                    xref='paper', yref='paper',
+                    text='<b>Adequacy Threshold: 15%</b> | Critical <10% (red) | Tight 10-15% (orange) | Adequate ≥15% (green)',
+                    showarrow=False,
+                    font=dict(size=12)
+                )
+            ]
+        )
+        st.plotly_chart(fig_heat, use_container_width=True)
+        
+        # Detailed sensitivity table
+        st.write("#### Detailed Sensitivity Grid Table")
         grid_rows = []
         for t_rate in thermal_deratings:
-            for w_rate in wind_deratings:
-                dep_cap = (243.2 * t_rate) + (46.9 * 0.60) + (7.5 * 0.80) + (45.9 * w_rate) + (81.8 * solar_credit)
+            for res_credit in res_credits:
+                dep_cap = (243.2 * t_rate) + (46.9 * 0.60) + (7.5 * 0.80) + ((45.9 + 81.8) * res_credit)
                 margin = (dep_cap - 250.2) / 250.2 * 100.0
                 status = "Critical (<10%)" if margin < 10 else "Adequate (≥15%)" if margin >= 15 else "Tight (10-15%)"
                 grid_rows.append({
                     "Thermal Derating": f"{int(t_rate*100)}%",
-                    "Wind Evening Credit": f"{int(w_rate*100)}%",
+                    "RES Evening Credit": f"{int(res_credit*100)}%",
                     "Dependable Capacity (GW)": f"{dep_cap:.1f}",
-                    "Dependable Margin (%)": f"{margin:+.1f}%",
-                    "Grid Status": status
+                    "Reserve Margin (%)": f"{margin:+.1f}%",
+                    "Status": status
                 })
-        st.dataframe(pd.DataFrame(grid_rows), use_container_width=True)
+        st.dataframe(pd.DataFrame(grid_rows), use_container_width=True, height=400)
 
 # ----------------- 5. Date Predictor (Hourly Query Router) -----------------
 elif section == "Date Predictor (Hourly Query Router)":

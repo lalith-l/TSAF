@@ -86,3 +86,8 @@ CEA_STATED_CAGR_PCT = 6.41
 # Historical Generation to Met Demand conversion factor (derived empirically 2019-2022)
 # Accounting for auxiliary consumption & transmission/distribution losses
 HISTORICAL_ENERGY_MET_TO_GEN_RATIO = 0.95  # Met demand is ~95% of gross generation (or gen = demand / 0.95)
+
+# Gross Generation Ratio (Met Demand / Gross Generation)
+# Empirically derived from 2019-2022 stable period in demand_supply_response analysis
+# Accounts for auxiliary consumption & transmission/distribution losses
+GROSS_GENERATION_RATIO = 0.976  # Met demand is ~97.6% of gross generation
