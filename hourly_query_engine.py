@@ -489,7 +489,7 @@ def render_hourly_query_ui():
     engine = get_query_engine()
 
     st.subheader("⚡ Unified National Load & Supply Hourly Engine")
-    st.markdown("""
+    st.markdown(r"""
     **Intelligent Provenance Router:** Queries for any calendar date and hour return transparently labeled results:
     - **`Observed`**: Ground-truth SCADA hourly actuals (2019 to April 2024).
     - **`Observed daily + Profile`**: Historical daily energy met (2013–2018) shaped by seasonal diurnal profile.
@@ -627,7 +627,7 @@ def render_hourly_query_ui():
 
     # Collapsible Out-of-Sample Backtest Panel
     with st.expander("🧪 Hourly Out-of-Sample Backtest & Benchmarks (365 Held-Out Test Days)"):
-        st.markdown("""
+        st.markdown(r"""
         **Airtight Backtesting Setup:**
         - Models evaluated across **8,760 consecutive held-out test hours** (May 2023 to April 2024).
         - Ground truth: POSOCO SCADA telemetry.
