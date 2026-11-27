@@ -12,6 +12,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from daily_predictor import build_profile, predict_day, run_pre_month_forecast_backtest
+from hourly_query_engine import render_hourly_query_ui
 from demand_supply_response import streamlit_panel
 import config
 
@@ -79,8 +80,8 @@ section = st.radio(
         "Source Mix",
         "Forecast & Structural Scenarios (to 2040)",
         "Resource Adequacy & Reserve Margins",
+        "Date Predictor (Hourly Query Router)",
         "Demand vs Supply Response",
-        "Date Predictor (Leak-Free Backtest)",
     ],
     horizontal=True,
     label_visibility="collapsed",
@@ -169,7 +170,7 @@ if section == "Historical Trends":
     st.plotly_chart(fig, use_container_width=True)
 
 # ----------------- 2. Source Mix -----------------
-if section == "Source Mix":
+elif section == "Source Mix":
     st.subheader("Generation Source Mix (Dec 2018 onward)")
     st.caption("Clean detailed reporting era with reliable disaggregated coal, hydro, nuclear, gas, and renewables.")
 
@@ -228,7 +229,7 @@ if section == "Source Mix":
             st.info(f"Simulated non-fossil generation share: **{re_slider + hydro_share + 3:.1f}%**")
 
 # ----------------- 3. Forecast & Structural Scenarios -----------------
-if section == "Forecast & Structural Scenarios (to 2040)":
+elif section == "Forecast & Structural Scenarios (to 2040)":
     st.subheader("Long-Horizon Forecasting with Three Methodological Tiers")
     st.info(
         "📌 **Three Methodological Tiers:**\n"
@@ -363,7 +364,7 @@ if section == "Forecast & Structural Scenarios (to 2040)":
     st.table(pd.DataFrame(req_rows).set_index("Checkpoint Year"))
 
 # ----------------- 4. Resource Adequacy & Reserve Margins -----------------
-if section == "Resource Adequacy & Reserve Margins":
+elif section == "Resource Adequacy & Reserve Margins":
     st.subheader("Genuine Grid Adequacy & Reserve Margin Analysis")
     st.info(
         "💡 **Grid Adequacy Standard:** Generation does not build up an 'energy surplus' in a battery-less grid. "
@@ -470,41 +471,10 @@ if section == "Resource Adequacy & Reserve Margins":
                 })
         st.dataframe(pd.DataFrame(grid_rows), use_container_width=True)
 
-# ----------------- 5. Demand vs Supply Response -----------------
+# ----------------- 5. Date Predictor (Hourly Query Router) -----------------
+elif section == "Date Predictor (Hourly Query Router)":
+    render_hourly_query_ui()
+
+# ----------------- 6. Demand vs Supply Response -----------------
 elif section == "Demand vs Supply Response":
     streamlit_panel(str(BASE_DIR))
-
-# ----------------- 6. Date Predictor -----------------
-elif section == "Date Predictor (Leak-Free Backtest)":
-    st.subheader("Intra-Month Date Predictor (Airtight Pre-Month Baseline)")
-    st.caption("Day-specific predictions strictly limited to the validated horizon (<=6 months). Dates beyond 6 months return representative monthly profiles.")
-
-    _profile = build_profile(daily_df)
-    _master_pred = master.copy()
-    _master_pred["year_month"] = _master_pred["year_month"].astype(str).str[:7]
-
-    picked_date = st.date_input("Select Target Date", value=date(2025, 4, 15), min_value=date(2013, 4, 1), max_value=date(2040, 12, 31))
-
-    res = predict_day(picked_date, demand_fc, generation_fc, daily_df, _master_pred, _profile)
-
-    if res.get("mode") == "out_of_range" or res.get("baseline_mu") is None:
-        st.warning("\n".join(res.get("notes", ["Date out of range."])))
-    else:
-        m1, m2 = st.columns(2)
-        m1.metric("Expected National Demand (MU/day)", f"{res['estimate_mu']:,.1f}", delta=f"{(res['weekday_factor'] - 1.0)*100:+.1f}% vs month mean")
-        if res.get("peak_mw_estimate"):
-            m2.metric("Estimated Peak (MW)", f"{res['peak_mw_estimate']:,.0f}")
-
-        st.caption(f"Tier: **{res.get('tier', 'Indicative')}** | Plausible range: **{res['low_mu']:,.1f}** to **{res['high_mu']:,.1f}** MU/day")
-
-        for note in res.get("notes", []):
-            st.info(note)
-
-        with st.expander("Airtight Out-of-Sample Backtest Results (Zero Oracle Leakage)"):
-            bt = run_pre_month_forecast_backtest(daily_df, master, holdout_months=12)
-            if "error" not in bt:
-                st.write(f"- **Evaluated Test Days:** {bt['n_days']} across {bt['holdout_months']} holdout months")
-                st.write(f"- **Lag-7 Naive (Same Day Prior Week) MAPE:** **{bt['MAPE_lag7_naive_pct']:.2f}%** (Best Short-Horizon Baseline)")
-                st.write(f"- **Profile Model (Pre-Month Forecast Baseline) MAPE:** **{bt['MAPE_profile_with_forecast_base_pct']:.2f}%**")
-                st.write(f"- **Flat Pre-Month Forecast Baseline MAPE:** **{bt['MAPE_flat_forecast_pct']:.2f}%**")
-                st.caption(bt["note"])
