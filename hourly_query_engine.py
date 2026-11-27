@@ -604,7 +604,7 @@ def render_hourly_query_ui():
             name=f"Selected Hour ({picked_hour:02d}:00)",
             marker=dict(color="#d62728", size=14, symbol="circle", line=dict(color="black", width=2))
         ))
-        fig.add_vline(x=picked_hour, line_dash="dot", line_color="#d62728", alpha=0.7)
+        fig.add_vline(x=picked_hour, line_dash="dot", line_color="#d62728", opacity=0.7)
 
     # Mark solar generation hours
     fig.add_vrect(x0=9, x1=17, fillcolor="yellow", opacity=0.1, line_width=0, annotation_text="Solar Generation Window (09:00 - 17:00)", annotation_position="top left")

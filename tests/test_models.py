@@ -56,10 +56,13 @@ def test_demand_supply_response_lead_lag():
     non_zero = df_m[df_m["lag"] != 0]
     assert not non_zero["econ_relevant"].any(), "Non-zero monthly lags must not be economically relevant"
 
-    # Verify swing thermal source
+    # Verify swing thermal source (annual growth and short-run operational dispatch)
     df_src = pd.read_excel(excel_path, sheet_name="source_marginal_response")
     coal = df_src[df_src["source_col"].str.contains("coal")].iloc[0]
-    assert coal["marginal_beta"] > 0.80, f"Coal thermal must be primary swing producer, got beta={coal['marginal_beta']}"
+    beta_annual = coal.get("marginal_beta_annual", coal.get("marginal_beta"))
+    assert beta_annual > 0.80, f"Coal thermal must absorb bulk annual growth, got beta={beta_annual}"
+    if "marginal_beta_shortrun" in coal:
+        assert coal["marginal_beta_shortrun"] > 0.50, f"Coal thermal must be primary short-run swing, got beta={coal['marginal_beta_shortrun']}"
 
 def test_hourly_query_engine():
     """Verify Unified Hourly Query Router provenance and energy conservation."""

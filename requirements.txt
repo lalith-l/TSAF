@@ -8,4 +8,5 @@ openpyxl
 streamlit
 plotly
 holidays
+seaborn
 pytest
