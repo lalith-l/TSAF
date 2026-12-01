@@ -85,13 +85,13 @@ def analyze_monthly_lead_lag(df_features, max_lag=6):
     e_dem, e_gen, ar_params = prewhiten_series(x_dem, x_gen, p=1)
     df_cc, band = compute_cross_correlations(e_dem, e_gen, max_lag=max_lag)
 
-    # Granger causality tests (lags 1 to 4)
-    gc_dg = grangercausalitytests(clean[["yoy_gen", "yoy_dem"]], maxlag=4)
-    gc_gd = grangercausalitytests(clean[["yoy_dem", "yoy_gen"]], maxlag=4)
+    # Granger causality tests (lags 1 to 2 months only for monthly data)
+    gc_dg = grangercausalitytests(clean[["yoy_gen", "yoy_dem"]], maxlag=2)
+    gc_gd = grangercausalitytests(clean[["yoy_dem", "yoy_gen"]], maxlag=2)
 
     raw_p_list = []
     test_rows = []
-    for lag in range(1, 5):
+    for lag in range(1, 3):  # Only test lags 1-2 for monthly data
         f_dg = gc_dg[lag][0]["ssr_ftest"][0]
         p_dg = gc_dg[lag][0]["ssr_ftest"][1]
         f_gd = gc_gd[lag][0]["ssr_ftest"][0]
@@ -631,19 +631,11 @@ def streamlit_panel(data_dir="."):
     p_dir = Path(data_dir)
     excel_path = p_dir / "demand_supply_response.xlsx"
 
-    st.header("⚡ Demand vs. Supply Response: Dynamics & Lead/Lag Tests")
-    st.markdown(r"""
-    This module analyzes the physical and economic relationship between electricity demand and generation dispatch in India:
-    - **Time Gap:** Does generation lag demand (inventory effect) or lead demand?
-    - **Marginal Producer:** When demand surges, which fuel source ramps to supply it?
-    - **Peak Timing:** When does the Indian grid peak, and how much falls during solar hours?
-    """)
-
     tab1, tab2, tab3, tab4 = st.tabs([
-        "⏱️ Lead/Lag & Granger Causality",
-        "🏭 Fuel Response (Annual vs Short-Run)",
-        "📉 Ratio & Shortage Transition",
-        "☀️ Hourly Peak Timing & Load Curves"
+        "Lead / lag",
+        "Fuel response",
+        "Ratio & shortage",
+        "Peak timing",
     ])
 
     with tab1:
@@ -662,18 +654,7 @@ def streamlit_panel(data_dir="."):
                      caption="Daily Cross-Correlation (AR(14) Prewhitened, Lags -7 to +7 Days)")
 
         if excel_path.exists():
-            df_m = pd.read_excel(excel_path, sheet_name="monthly_cross_corr")
-            df_d = pd.read_excel(excel_path, sheet_name="daily_cross_corr")
             df_g = pd.read_excel(excel_path, sheet_name="granger_tests")
-
-            m0 = df_m[df_m["lag"] == 0].iloc[0]
-            d0 = df_d[df_d["lag"] == 0].iloc[0]
-
-            st.info(f"""
-            **Empirical Findings (Dynamically Computed):**
-            - **Monthly Contemporaneous Alignment:** Statistically significant *only* at **Lag 0** ($r = {m0['correlation']:+.3f}$, $p < 0.001$). All non-zero monthly lags fall below the $|r| \ge 0.15$ relevance cutoff. Generation tracks demand contemporaneously at the monthly scale with zero inventory delay.
-            - **Daily Operational Flexibility:** After calendar reindexing and AR(14) prewhitening to remove the 7-day and 14-day weekly seasonality, **only Lag 0 crosses the asymptotic 95% band** ($r = {d0['correlation']:+.3f}$). Daily fit is modest ($R^2 \approx {d0['correlation']**2*100:.1f}\\%$), showing daily operational dispatch flexibility rather than a rigid linear lock.
-            """)
 
             st.markdown("#### Granger Causality Test Results (with Holm-Bonferroni Correction)")
             st.dataframe(df_g.style.format({

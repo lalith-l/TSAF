@@ -17,6 +17,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 import config
+from ui_theme import style_fig, PLOTLY_CONFIG
 
 BASE_DIR = config.BASE_DIR
 
@@ -240,12 +241,9 @@ class HourlyQueryEngine:
             peak_mw = hourly_loads.max() if peak_recorded_mw is None else peak_recorded_mw
             peak_hour = int(np.argmax(base_shape))
 
-            # Daily generation
-            ratio = 0.976
+            # Daily generation (use constant ratio for pre-2019, no oracle leakage)
+            ratio = 0.976  # Historical average met-to-gen ratio from 2019-2022
             gen_total_mu = actual_energy_mu / ratio
-            if target_date in self.daily_gen_indexed.index:
-                gen_total_mu = float(self.daily_gen_indexed.loc[target_date, "national_total_generation_mu"])
-                ratio = actual_energy_mu / gen_total_mu if gen_total_mu > 0 else 0.976
 
             implied_supply = hourly_loads / ratio
 
@@ -254,7 +252,7 @@ class HourlyQueryEngine:
 
             # Residual spread ~5%
             ci_lower = hourly_loads * 0.95
-            ci_upper = hourly_loads * 10.05
+            ci_upper = hourly_loads * 1.05
 
             curve_df = pd.DataFrame({
                 "hour": range(24),
@@ -488,17 +486,7 @@ def render_hourly_query_ui():
     """Streamlit interface for the Unified Hourly Query Router."""
     engine = get_query_engine()
 
-    st.subheader("⚡ Unified National Load & Supply Hourly Engine")
-    st.markdown(r"""
-    **Intelligent Provenance Router:** Queries for any calendar date and hour return transparently labeled results:
-    - **`Observed`**: Ground-truth SCADA hourly actuals (2019 to April 2024).
-    - **`Observed daily + Profile`**: Historical daily energy met (2013–2018) shaped by seasonal diurnal profile.
-    - **`Forecast (validated)`**: Short-horizon SARIMA forecast ($\le 6$ months) with Monte Carlo sampling.
-    - **`Scenario`**: Structural policy/trend projection (> 6 months out).
-    - **`Not available`**: Hourly generation by plant or fuel type (not in published files).
-    """)
-
-    col1, col2, col3 = st.columns([2, 2, 3])
+    col1, col2 = st.columns(2)
     with col1:
         picked_date = st.date_input(
             "Select Calendar Date",
@@ -572,7 +560,7 @@ def render_hourly_query_ui():
             fill="toself",
             fillcolor="rgba(31, 119, 180, 0.15)",
             line=dict(width=0),
-            name="90% Confidence Band [5th–95th percentile]",
+            name="90% CI",
             hoverinfo="skip"
         ))
 
@@ -581,8 +569,8 @@ def render_hourly_query_ui():
         x=df_curve["hour"],
         y=df_curve["load_mw"],
         mode="lines+markers",
-        name="National Demand (MW)",
-        line=dict(color="#1f77b4", width=3)
+        name="National demand",
+        line=dict(color="#C0562A", width=3)
     ))
 
     # Implied Supply Curve
@@ -590,8 +578,8 @@ def render_hourly_query_ui():
         x=df_curve["hour"],
         y=df_curve["implied_supply_mw"],
         mode="lines",
-        name="Implied Gross Supply (load ÷ ratio)",
-        line=dict(color="#2ca02c", width=2, dash="dash")
+        name="Implied supply",
+        line=dict(color="#3F6B55", width=2, dash="dash")
     ))
 
     # Highlight selected hour
@@ -601,22 +589,53 @@ def render_hourly_query_ui():
             x=[picked_hour],
             y=[sel_load],
             mode="markers",
-            name=f"Selected Hour ({picked_hour:02d}:00)",
-            marker=dict(color="#d62728", size=14, symbol="circle", line=dict(color="black", width=2))
+            name=f"Selected {picked_hour:02d}:00",
+            marker=dict(color="#C0562A", size=14, symbol="circle", line=dict(color="#2A1E18", width=2))
         ))
-        fig.add_vline(x=picked_hour, line_dash="dot", line_color="#d62728", opacity=0.7)
+        fig.add_vline(x=picked_hour, line_dash="dot", line_color="#C0562A", opacity=0.7)
 
-    # Mark solar generation hours
-    fig.add_vrect(x0=9, x1=17, fillcolor="yellow", opacity=0.1, line_width=0, annotation_text="Solar Generation Window (09:00 - 17:00)", annotation_position="top left")
-
-    fig.update_layout(
-        height=480,
-        title=f"24-Hour National Diurnal Load Profile for {picked_date} ({res['demand_label']})",
-        xaxis=dict(title="Hour of Day (0 to 23)", tickmode="linear", tick0=0, dtick=1),
-        yaxis=dict(title="National Load / Supply (MW)"),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0)
+    fig.add_vrect(x0=9, x1=17, fillcolor="#B0893A", opacity=0.12, line_width=0)
+    fig.add_annotation(
+        x=13, y=0.06, yref="paper",
+        text="Solar hours 09:00–17:00",
+        showarrow=False,
+        font=dict(size=12, color="#7A4A2C"),
+        bgcolor="rgba(255,248,238,0.75)",
     )
-    st.plotly_chart(fig, use_container_width=True)
+
+    st.markdown(
+        f"**24-hour load profile** · {picked_date} · {res['demand_label']}"
+    )
+    fig.update_layout(
+        height=560,
+        title=None,
+        xaxis=dict(title="Hour of day", tickmode="linear", tick0=0, dtick=1),
+        yaxis=dict(title="Load / supply (MW)", separatethousands=True),
+        legend=dict(
+            orientation="h",
+            yanchor="top",
+            y=-0.22,
+            xanchor="center",
+            x=0.5,
+        ),
+        margin=dict(l=56, r=28, t=16, b=110),
+    )
+    style_fig(fig, height=560)
+    fig.update_layout(
+        title=None,
+        margin=dict(l=56, r=28, t=16, b=110),
+        legend=dict(
+            orientation="h",
+            yanchor="top",
+            y=-0.22,
+            xanchor="center",
+            x=0.5,
+            bgcolor="rgba(255,248,238,0.95)",
+            bordercolor="#E4D4BC",
+            borderwidth=1,
+        ),
+    )
+    st.plotly_chart(fig, use_container_width=True, config=PLOTLY_CONFIG)
 
     # Provenance and Honest Disclaimers
     c_info1, c_info2 = st.columns(2)
@@ -626,7 +645,7 @@ def render_hourly_query_ui():
         st.warning(f"**Physical Grid Limitation:**\n{res['limitations']}")
 
     # Collapsible Out-of-Sample Backtest Panel
-    with st.expander("🧪 Hourly Out-of-Sample Backtest & Benchmarks (365 Held-Out Test Days)"):
+    with st.expander("Hourly out-of-sample backtest (365 held-out test days)"):
         st.markdown(r"""
         **Airtight Backtesting Setup:**
         - Models evaluated across **8,760 consecutive held-out test hours** (May 2023 to April 2024).

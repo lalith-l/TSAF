@@ -59,6 +59,18 @@ def compute_dependable_capacity(df):
     )
     return df
 
+def get_fy24_installed_capacity_breakdown():
+    """Extract FY24 installed capacity breakdown from CEA_INSTALLED_CAPACITY."""
+    fy24_row = CEA_INSTALLED_CAPACITY[CEA_INSTALLED_CAPACITY["fiscal_year"] == "2023-24"].iloc[0]
+    return {
+        "thermal_mw": fy24_row["thermal_mw"],
+        "hydro_mw": fy24_row["hydro_mw"],
+        "nuclear_mw": fy24_row["nuclear_mw"],
+        "res_mw": fy24_row["res_mw"],
+        "total_installed_mw": fy24_row["total_installed_mw"],
+    }
+
+
 def analyze_reserve_margins(calibrated_peak_series):
     """Combines official capacity with peak demand to compute genuine Reserve Margins."""
     cap_df = compute_dependable_capacity(CEA_INSTALLED_CAPACITY)
